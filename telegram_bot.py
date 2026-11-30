@@ -1,3 +1,4 @@
+
 import os
 import json
 import requests
@@ -41,7 +42,6 @@ def load_memory():
         return {}
 
 memory = load_memory()
-search_mode = set()
 
 def save_memory():
     with open(MEMORY_FILE, "w", encoding="utf-8") as f:
@@ -52,12 +52,10 @@ def save_memory():
 # =========================
 
 def main_keyboard():
-    kb = types.ReplyKeyboardMarkup(
-        resize_keyboard=True
-    )
-    kb.row("💬 Общение", "🔍 Поиск")
-    kb.row("🧠 Память", "🗑 Очистить память")
-    kb.row("⚙️ Настройки", "ℹ️ Помощь")
+    kb = types.ReplyKeyboardMarkup(resize_keyboard=True)
+    kb.row("💬 Общение", "🧠 Память")
+    kb.row("🗑 Очистить память", "⚙️ Настройки")
+    kb.row("ℹ️ Помощь")
     return kb
 
 # =========================
@@ -75,18 +73,14 @@ def is_subscribed(user_id):
 
 def subscription_message(chat_id):
     kb = types.InlineKeyboardMarkup()
-    kb.add(
-        types.InlineKeyboardButton(
-            "📢 Подписаться",
-            url="https://t.me/SANYAAI51"
-        )
-    )
-    kb.add(
-        types.InlineKeyboardButton(
-            "✅ Проверить подписку",
-            callback_data="check_sub"
-        )
-    )
+    kb.add(types.InlineKeyboardButton(
+        "📢 Подписаться",
+        url="https://t.me/SANYAAI51"
+    ))
+    kb.add(types.InlineKeyboardButton(
+        "✅ Проверить подписку",
+        callback_data="check_sub"
+    ))
     bot.send_message(
         chat_id,
         "Чтобы пользоваться SANYA AI, подпишись на наш канал!",
@@ -104,7 +98,6 @@ def ask_gemini(user_id, question):
     )
 
     history = memory.get(str(user_id), [])
-
     contents = []
 
     for item in history[-8:]:
@@ -149,65 +142,6 @@ def ask_gemini(user_id, question):
     save_memory()
 
     return answer
-
-# =========================
-# ПОИСК
-# =========================
-
-def search_web(query):
-    results = []
-
-    try:
-        r = requests.get(
-            "https://api.duckduckgo.com/",
-            params={
-                "q": query,
-                "format": "json",
-                "no_html": 1
-            },
-            headers={"User-Agent": "Mozilla/5.0"},
-            timeout=7
-        )
-
-        data = r.json()
-
-        if data.get("AbstractText"):
-            results.append(data["AbstractText"])
-
-        for item in data.get("RelatedTopics", [])[:4]:
-            if isinstance(item, dict) and item.get("Text"):
-                results.append(item["Text"])
-
-    except Exception:
-        pass
-
-    try:
-        r = requests.get(
-            "https://ru.wikipedia.org/w/api.php",
-            params={
-                "action": "query",
-                "list": "search",
-                "srsearch": query,
-                "format": "json"
-            },
-            headers={"User-Agent": "SANYAAI/5.4"},
-            timeout=7
-        )
-
-        data = r.json()
-
-        for item in data["query"]["search"][:3]:
-            results.append(
-                item["title"] + ": " + item["snippet"]
-            )
-
-    except Exception:
-        pass
-
-    if not results:
-        return "Поиск не нашёл результатов."
-
-    return "\n\n".join(results)[:3500]
 
 # =========================
 # СТАРТ
@@ -265,16 +199,7 @@ def handle_message(message):
         return
 
     if text == "💬 Общение":
-        search_mode.discard(user_id)
         bot.send_message(chat_id, "Режим общения включён 💬")
-        return
-
-    if text == "🔍 Поиск":
-        search_mode.add(user_id)
-        bot.send_message(
-            chat_id,
-            "Напиши, что нужно найти в интернете 🔍"
-        )
         return
 
     if text == "🧠 Память":
@@ -297,7 +222,8 @@ def handle_message(message):
             chat_id,
             "⚙️ Настройки SANYA AI\n"
             "Модель: " + MODEL + "\n"
-            "Память: включена"
+            "Память: включена\n"
+            "Поиск в интернете: отключён"
         )
         return
 
@@ -305,16 +231,10 @@ def handle_message(message):
         bot.send_message(
             chat_id,
             "Я умею:\n"
-            "💬 Общаться\n"
-            "🔍 Искать информацию\n"
-            "🧠 Сохранять историю общения"
+            "💬 Общаться через Gemini\n"
+            "🧠 Сохранять историю общения\n"
+            "🗑 Очищать память"
         )
-        return
-
-    if user_id in search_mode:
-        bot.send_message(chat_id, "🔍 Ищу информацию...")
-        result = search_web(text)
-        bot.send_message(chat_id, result[:4000])
         return
 
     bot.send_chat_action(chat_id, "typing")
@@ -338,4 +258,5 @@ bot.infinity_polling(
     skip_pending=True,
     timeout=30,
     long_polling_timeout=30
-      )
+)
+
